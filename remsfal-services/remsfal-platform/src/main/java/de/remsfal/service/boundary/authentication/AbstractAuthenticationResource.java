@@ -44,6 +44,17 @@ public abstract class AbstractAuthenticationResource {
         return redirect(redirectUri).cookie(accessToken, refreshToken).build();
     }
 
+    /**
+     * Creates a session for API clients (e.g. native apps) that call the backend via
+     * JavaScript instead of a browser redirect: the tokens are set as cookies and the
+     * response has no body (204 No Content).
+     */
+    protected Response createTokenSession(final UserModel user) {
+        final NewCookie refreshToken = sessionManager.generateRefreshToken(user.getId(), user.getEmail());
+        final NewCookie accessToken = sessionManager.generateAccessToken(user.getId(), user.getEmail());
+        return Response.noContent().cookie(accessToken, refreshToken).build();
+    }
+
     protected String resolveLocale() {
         for (final Locale locale : headers.getAcceptableLanguages()) {
             final String language = locale.getLanguage();

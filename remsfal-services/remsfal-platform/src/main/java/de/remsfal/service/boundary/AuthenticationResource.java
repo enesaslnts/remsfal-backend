@@ -16,6 +16,7 @@ import de.remsfal.service.boundary.authentication.SessionManager;
 import de.remsfal.service.control.AuthorizationController;
 import de.remsfal.service.control.UserController;
 import jakarta.inject.Inject;
+import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.ForbiddenException;
 import jakarta.ws.rs.core.Cookie;
 import jakarta.ws.rs.core.Response;
@@ -28,6 +29,12 @@ import java.net.URI;
  * @author Alexander Stanik [alexander.stanik@htw-berlin.de]
  */
 public class AuthenticationResource extends AbstractAuthenticationResource implements AuthenticationEndpoint {
+
+    /**
+     * Value of the form parameter {@code app_id} for a native Google login,
+     * where {@code app_token} contains a Google ID token.
+     */
+    public static final String GOOGLE_APP_ID = "google";
 
     @ConfigProperty(name = "de.remsfal.auth.dev-login.enabled", defaultValue = "false")
     public boolean devLoginEnabled;
@@ -80,8 +87,16 @@ public class AuthenticationResource extends AbstractAuthenticationResource imple
     }
 
     @Override
+    @Timed("checks_timer_token")
     public Response token(final String appId, final String appToken, final Boolean devService) {
-        return Response.status(Response.Status.NOT_IMPLEMENTED).build();
+        if (!GOOGLE_APP_ID.equals(appId)) {
+            throw new BadRequestException("Unsupported app_id: only '" + GOOGLE_APP_ID + "' is supported");
+        }
+        final GoogleIdToken idToken = authenticator.verifyNativeIdToken(appToken);
+        final Payload payload = idToken.getPayload();
+        final UserModel user = controller.authenticateUser(
+            payload.getSubject(), payload.getEmail().toLowerCase(), resolveLocale());
+        return createTokenSession(user);
     }
 
     @Timed("checks_timer_logout")

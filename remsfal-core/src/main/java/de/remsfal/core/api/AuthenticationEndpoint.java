@@ -44,8 +44,10 @@ public interface AuthenticationEndpoint {
 
     @POST
     @Path("/token")
-    @Operation(summary = "Login user via app token directly.")
+    @Operation(summary = "Login user via app token directly.",
+        description = "Native login of mobile apps: app_id=google and app_token=<Google ID token>.")
     @APIResponse(responseCode = "204", description = "Tokens are set as cookies")
+    @APIResponse(responseCode = "400", description = "Unsupported app_id")
     @APIResponse(responseCode = "401", description = "Unauthorized - Invalid token")
     Response token(@FormParam("app_id") @NotNull String appId,
         @FormParam("app_token") String appToken,

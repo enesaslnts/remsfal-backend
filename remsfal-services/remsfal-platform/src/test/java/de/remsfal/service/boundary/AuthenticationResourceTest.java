@@ -85,13 +85,32 @@ class AuthenticationResourceTest extends AbstractResourceTest {
     }
 
     @Test
-    void token_FAILED_notImplemented() {
+    void token_FAILED_unsupportedAppId() {
         given()
             .formParam("app_id", "any-app")
-            .formParam("dev_services", "true")
+            .formParam("app_token", "any-token")
             .when().post(BASE_PATH + "/token")
             .then()
-            .statusCode(Status.NOT_IMPLEMENTED.getStatusCode());
+            .statusCode(Status.BAD_REQUEST.getStatusCode());
+    }
+
+    @Test
+    void token_FAILED_missingToken() {
+        given()
+            .formParam("app_id", "google")
+            .when().post(BASE_PATH + "/token")
+            .then()
+            .statusCode(Status.UNAUTHORIZED.getStatusCode());
+    }
+
+    @Test
+    void token_FAILED_malformedToken() {
+        given()
+            .formParam("app_id", "google")
+            .formParam("app_token", "this-is-not-a-jwt")
+            .when().post(BASE_PATH + "/token")
+            .then()
+            .statusCode(Status.UNAUTHORIZED.getStatusCode());
     }
 
     @Test

@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
 import com.google.api.client.json.webtoken.JsonWebSignature;
 
+import de.remsfal.common.authentication.UnauthorizedException;
 import de.remsfal.core.json.ImmutableUserJson;
 import de.remsfal.service.boundary.authentication.GoogleAuthenticator;
 import de.remsfal.service.control.UserController;
@@ -209,6 +210,58 @@ class AuthenticationResourceMockitoTest extends AbstractResourceTest {
             .get(BASE_PATH + "/session")
             .then()
             .statusCode(Status.UNAUTHORIZED.getStatusCode());
+    }
+
+    @Test
+    void token_SUCCESS_nativeGoogleLoginCreatesSession() {
+        final String nativeIdToken = "nativeGoogleIdToken";
+        final GoogleIdToken.Payload idTokenPayload = new GoogleIdToken.Payload()
+            .setSubject(TestData.USER_TOKEN_1)
+            .setEmail(TestData.USER_EMAIL_1)
+            .setEmailVerified(true);
+
+        when(authenticator.verifyNativeIdToken(nativeIdToken))
+            .thenReturn(new GoogleIdToken(new JsonWebSignature.Header(), idTokenPayload, new byte[1], new byte[1]));
+
+        given()
+            .formParam("app_id", "google")
+            .formParam("app_token", nativeIdToken)
+            .when().post(BASE_PATH + "/token")
+            .then()
+            .statusCode(Status.NO_CONTENT.getStatusCode())
+            .cookie("remsfal_access_token", RestAssuredMatchers.detailedCookie()
+                    .path("/")
+                    .sameSite("Strict")
+                    .maxAge(60 * 25))
+            .cookie("remsfal_refresh_token", RestAssuredMatchers.detailedCookie()
+                    .path("/api")
+                    .sameSite("Strict")
+                    .maxAge(60 * 60 * 24 * 7));
+
+        final long count = entityManager
+            .createQuery("SELECT count(user) FROM UserEntity user where user.email = :email", Long.class)
+            .setParameter("email", TestData.USER_EMAIL_1)
+            .getSingleResult();
+        assertEquals(1, count);
+    }
+
+    @Test
+    void token_FAILED_invalidNativeToken() {
+        when(authenticator.verifyNativeIdToken(any()))
+            .thenThrow(new UnauthorizedException("ID token was issued for a different client"));
+
+        given()
+            .formParam("app_id", "google")
+            .formParam("app_token", "tokenOfAnotherApp")
+            .when().post(BASE_PATH + "/token")
+            .then()
+            .statusCode(Status.UNAUTHORIZED.getStatusCode());
+
+        final long count = entityManager
+            .createQuery("SELECT count(user) FROM UserEntity user where user.email = :email", Long.class)
+            .setParameter("email", TestData.USER_EMAIL_1)
+            .getSingleResult();
+        assertEquals(0, count);
     }
 
     @Test
